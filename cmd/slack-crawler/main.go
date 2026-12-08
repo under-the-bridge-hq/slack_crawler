@@ -108,7 +108,7 @@ func crawlCmd() *cobra.Command {
 				// 期間指定: --sinceが指定されていればそちらを優先、なければ差分クロール
 				oldest := ""
 				if sinceFlag != "" {
-					ts, err := dateToSlackTS(sinceFlag)
+					ts, err := dateToSlackTS("since", sinceFlag)
 					if err != nil {
 						s.FailCrawlLog(ctx, logID, err.Error())
 						return err
@@ -124,7 +124,7 @@ func crawlCmd() *cobra.Command {
 
 				latest := ""
 				if untilFlag != "" {
-					ts, err := dateToSlackTS(untilFlag)
+					ts, err := dateToSlackTS("until", untilFlag)
 					if err != nil {
 						s.FailCrawlLog(ctx, logID, err.Error())
 						return err
@@ -422,10 +422,14 @@ func queryCmd() *cobra.Command {
 	}
 }
 
-func dateToSlackTS(dateStr string) (string, error) {
+func dateToSlackTS(flag, dateStr string) (string, error) {
 	t, err := time.Parse("2006-01-02", dateStr)
 	if err != nil {
-		return "", fmt.Errorf("日付形式が不正です（YYYY-MM-DD）: %w", err)
+		return "", fmt.Errorf("--%s の日付形式が不正です（YYYY-MM-DD）: %w", flag, err)
+	}
+	// Slack は oldest=0.000000 を拒む。エポック以前の開始日は下限なしと同じ。
+	if flag == "since" && t.Unix() <= 0 {
+		return "", nil
 	}
 	return fmt.Sprintf("%d.000000", t.Unix()), nil
 }
